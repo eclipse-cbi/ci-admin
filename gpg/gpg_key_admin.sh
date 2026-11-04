@@ -204,7 +204,7 @@ sign() {
 
 test() {
   local project_name="${1:-}"
-  
+
   echo "allow-loopback-pinentry" > "${TMP_GPG}/gpg-agent.conf"
   local pw_store_path="bots/${project_name}/gpg"
   PASSPHRASE="$(passw cbi "${pw_store_path}/passphrase")"
@@ -215,7 +215,7 @@ test() {
   _gpg_sb --batch --import <<< "$(passw cbi "${pw_store_path}/secret-keys.asc")"
   local key_id
   key_id="$(_get_key_id "${project_name}")"
-  
+
   echo "Listing secret keys with their capabilities:"
 
   # Test passphrase by attempting to export the secret key (doesn't modify anything)
@@ -236,7 +236,7 @@ test() {
   echo ""
   echo "=== Testing secret-subkeys.asc ==="
   _gpg_sb --batch --import <<< "$(passw cbi "${pw_store_path}/secret-subkeys.asc")"
-  
+
   echo "Listing secret keys with their capabilities:"
   _gpg_sb --list-secret-keys --with-colons "${key_id}" | grep -E "^(sec|ssb):" | awk -v now="$(date +%s)" -F: '{
     expiry_str = ($7 != "") ? strftime("%Y-%m-%d", $7) : "no expiration"
@@ -252,7 +252,7 @@ test() {
     echo "✗ secret-subkeys.asc: The passphrase is INCORRECT or keys cannot sign!"
     exit 1
   fi
-  
+
   echo ""
   echo "✓ All tests passed! Both keys work correctly with the stored passphrase."
 }
@@ -260,7 +260,7 @@ test() {
 decrypt() {
   local project_name="${1:-}"
   local encrypted_file="${2:-}"
-  _check_parameter "encrypte file" "encrypted_file"
+  _check_parameter "encrypted file" "encrypted_file"
   _preface "${project_name}"
 
   local key_id

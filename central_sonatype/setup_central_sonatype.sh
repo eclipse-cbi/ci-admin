@@ -240,26 +240,27 @@ EOF
 central_comment_template() {
   cat << EOF
 
-  Issue comment template for HelpDesk issue once the Sonatype support is resolved (usually takes a few hours):
-  --------------------------------------------------------------------------------------------------------
+Issue comment template for HelpDesk issue once the Sonatype support is resolved (usually takes a few hours):
+--------------------------------------------------------------------------------------------------------
 
-  The default Maven settings contain a server definition named 'central' to let you upload things to Sonatype's server.
-  This server id should be used in a distributionManagement repository somewhere specifying the URL.
-  See https://central.sonatype.org/publish/publish-portal-maven/#usage for details.
-  The GPG passphrase is also configured (encrypted) in the settings (as described at
-  https://maven.apache.org/plugins/maven-gpg-plugin/usage.html#Configure_passphrase_in_settings.xml). It's recommended to use the maven-gpg-plugin.
+The default Maven settings contain a server definition named 'central' to let you upload things to Sonatype's server.
+This server id should be used in a distributionManagement repository somewhere specifying the URL.
+See https://central.sonatype.org/publish/publish-portal-maven/#usage for details.
+The GPG passphrase is also configured (encrypted) in the settings (as described at
+https://maven.apache.org/plugins/maven-gpg-plugin/usage.html#Configure_passphrase_in_settings.xml). It's recommended to use the maven-gpg-plugin.
 
 
-  Issue comment for project that does not use Jenkins:
-  ----------------------------------------------------
+Issue comment for project that does not use Jenkins:
+----------------------------------------------------
 
-  The following organization secrets have been added:
-  * GPG_KEY_ID
-  * GPG_PASSPHRASE
-  * GPG_PRIVATE_KEY
-  * CENTRAL_SONATYPE_TOKEN_PASSWORD
-  * CENTRAL_SONATYPE_TOKEN_USERNAME
-  See https://central.sonatype.org/publish/publish-portal-maven/ on how to publish artifacts to maven central via Sonatype.
+The following GitHub organization secrets have been added:
+* GPG_KEY_ID
+* GPG_PASSPHRASE
+* GPG_PRIVATE_KEY
+* CENTRAL_SONATYPE_TOKEN_PASSWORD
+* CENTRAL_SONATYPE_TOKEN_USERNAME
+
+You can find information on how to publish artifacts to Maven Central here: https://eclipse.dev/cbi/best-practices/github-actions/central-portal/ and here: https://central.sonatype.org/publish/publish-portal-maven/.
 
 EOF
 }

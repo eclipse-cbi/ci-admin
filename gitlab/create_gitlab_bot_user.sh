@@ -76,7 +76,7 @@ if ! passw cbi "${PW_STORE_PATH}/api-token" &> /dev/null ; then
   create_token
 else
   echo "Found ${GITLAB_PASS_DOMAIN} api-token in password store."
-  _question_action "Would you like to renew token?" create_token 
+  _question_action "renew the token" create_token
 fi
 
 echo "Done."

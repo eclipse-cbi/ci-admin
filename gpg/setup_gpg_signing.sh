@@ -20,6 +20,8 @@ IFS=$'\n\t'
 SCRIPT_FOLDER="$(dirname "$(readlink -f "${0}")")"
 #shellcheck disable=SC1091
 source "${SCRIPT_FOLDER}/../pass/pass_wrapper.sh"
+#shellcheck disable=SC1091
+source "${SCRIPT_FOLDER}/../utils/common.sh"
 
 PROJECT_NAME="${1:-}"
 SHORT_NAME="${PROJECT_NAME##*.}"
@@ -40,51 +42,69 @@ trap cleanup EXIT
 PASS_BASE_PATH="bots/${PROJECT_NAME}/gpg"
 SECRET_SUBKEYS_FILENAME="secret-subkeys.asc"
 
-# create pgp credentials
+# get display name from PMI API
+printf "\nGetting display name from PMI API...\n"
+DISPLAY_NAME="$(curl -sSL "https://projects.eclipse.org/api/projects/${PROJECT_NAME}.json" | jq -r '.[].name')"
+if [[ -z "${DISPLAY_NAME}" ]]; then
+  printf "ERROR: display name for %s not found in PMI API.\n" "${PROJECT_NAME}"
+  read -p "Press enter a display name for '${PROJECT_NAME}': " DISPLAY_NAME
+  if [[ -z "${DISPLAY_NAME}" ]]; then
+    printf "ERROR: display name must be given.\n"
+    exit 1
+  fi
+else
+  printf "Found display name: %s.\n" "${DISPLAY_NAME}"
+fi
+
 create_pgp_credentials() {
-  local project_name="${1:-}"
-
-  # get display name from PMI API
-  local display_name
-  display_name="$(curl -sSL "https://projects.eclipse.org/api/projects/${project_name}.json" | jq -r .[].name)"
-  if [[ -z "${display_name}" ]]; then
-    printf "ERROR: display name for %s not found in PMI API.\n" "${project_name}"
-    read -p "Press enter a display name for '${project_name}': " display_name
-    if [[ -z "${display_name}" ]]; then
-      exit 1
-    fi
-  else
-    printf "Found display name: %s.\n" "${display_name}"
-  fi
-
+  printf "\nCreating PGP credentials...\n"
   if passw cbi "${PASS_BASE_PATH}/secret-subkeys.asc" &> /dev/null ; then
-    printf "%s credentials for %s already exist. Skipping creation...\n" "${PASS_BASE_PATH}" "${project_name}"
+    printf "%s credentials for %s already exist. Skipping creation...\n" "${PASS_BASE_PATH}" "${PROJECT_NAME}"
   else
-    "${SCRIPT_FOLDER}/../pass/add_creds_gpg.sh" "${project_name}" "${display_name}"
-  fi
-  # add credentials to Jenkins instance
-  if [[ -d "${JIRO_ROOT_FOLDER}/instances/${project_name}" ]]; then
-    "${JIRO_ROOT_FOLDER}/jenkins-create-credentials.sh" "${project_name}"
-
-    # extract secret-subkeys.asc file from pass
-    passw cbi "${PASS_BASE_PATH}/secret-subkeys.asc" > "${SECRET_SUBKEYS_FILENAME}"
-
-    # Add manually to JIPP
-    echo
-    echo "Add ${SECRET_SUBKEYS_FILENAME} to ${SHORT_NAME} JIPP manually..."
-    read -rsp "Press enter to continue or CTRL-C to stop the script"
-    echo
+    "${SCRIPT_FOLDER}/../pass/add_creds_gpg.sh" "${PROJECT_NAME}" "${DISPLAY_NAME}"
   fi
 }
 
-create_pgp_credentials "${PROJECT_NAME}"
+create_jenkins_credentials() {
+  printf "\n\nCreating Jenkins credentials...\n"
 
-# Add GPG passphrase
-gpg_passphrase_secret_id="gpg-passphrase"
-gpg_passphrase="$(passw cbi "${PASS_BASE_PATH}/passphrase")"
+  #TODO: only add Jenkins credentials if they don't exist yet'
+
+  # Add GPG passphrase
+  printf "\nAdding GPG passphrase credentials...\n"
+  gpg_passphrase_secret_id="gpg-passphrase"
+  gpg_passphrase="$(passw cbi "${PASS_BASE_PATH}/passphrase")"
+
+  "${JIRO_ROOT_FOLDER}/jenkins-create-credentials-token.sh" "default" "${PROJECT_NAME}" "${gpg_passphrase_secret_id}" "GPG Passphrase" "${gpg_passphrase}"
+
+  "${JIRO_ROOT_FOLDER}/jenkins-create-credentials.sh" "${PROJECT_NAME}"
+
+  mkdir -p "${PROJECT_NAME}"
+  passw "cbi" "bots/${PROJECT_NAME}/gpg/secret-subkeys.asc" > "${PROJECT_NAME}/secret-subkeys.asc"
+
+  cat << EOF
+
+  # Add secret-subkeys.asc to Jenkins credentials
+
+    * Click on name 'secret-subkeys.asc'
+    * Update
+    * Select 'Replace' checkbox
+    * Browse
+    * Open folder '${PWD}/${PROJECT_NAME}'
+    * Select file 'secret-subkeys.asc'
+
+EOF
+
+  _open_url "https://ci.eclipse.org/${SHORT_NAME}/credentials"
+
+  echo "* Push changes to pass"
+  read -rsp $'\nPress any key to continue...\n' -n1
+}
+
+create_pgp_credentials
 
 if [[ -d "${JIRO_ROOT_FOLDER}/instances/${PROJECT_NAME}" ]]; then
-  "${JIRO_ROOT_FOLDER}/jenkins-create-credentials-token.sh" "default" "${PROJECT_NAME}" "${gpg_passphrase_secret_id}" "GPG Passphrase" "${gpg_passphrase}"
+  create_jenkins_credentials
 fi
 
 # Get public key ID
@@ -99,7 +119,7 @@ Your public key is https://keyserver.ubuntu.com/pks/lookup?op=vindex&search=0x${
 
 The key has been signed with the webmaster's key.
 
-Jenkins credentials IDs are:
+The following credentials have been added to the ${SHORT_NAME} CI instance:
 * ${SECRET_SUBKEYS_FILENAME}
 * ${gpg_passphrase_secret_id}
 
